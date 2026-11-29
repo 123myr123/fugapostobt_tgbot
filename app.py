@@ -18,7 +18,7 @@ formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(messag
 handler.setFormatter(formatter)
 logger.addHandler(handler)
 #Настройка гугл таблиц
-gc = gspread.service_account()
+gc = gspread.oauth()
 sh = gc.open("Батальоны и взводы")
 post_ch = gc.open("42_pasta")
 report_ch = gc.open("Отчёты")
@@ -33,7 +33,7 @@ async def start(update: Update, context):
     user_id = update.effective_user.id
     if worksheet_stats.find(str(user_id)) == None:
             worksheet_stats.append_row([user_id,"",""])
-    platoon = []
+    platoon = ""
     for grops_name in data["grops"]:
             group_id = data["grops"][grops_name]
             worksheet = sh.worksheet(str(grops_name))
@@ -63,8 +63,8 @@ async def start(update: Update, context):
             if member.status in ['creator', 'administrator', 'member']:
                 if worksheet.find(str(user_id)) is None:
                     worksheet.append_row((str(user_id), update.effective_user.first_name))
-                platoon.append(grops_name)
-    await update.message.reply_text(f"Привет \nТы можешь посмотерть пасты на /post или используй /help \n  Ты был записан в \n{platoon}")
+                platoon = platoon + f" {grops_name},"
+    await update.message.reply_html(f"Привет \nТы можешь посмотерть пасты на /post или используй /help \nТы был записан в \n{platoon}")
 async def help(update,context): 
         message = update.message
         await message.reply_text(
@@ -154,14 +154,14 @@ async def check(update: Update,context):
         return
 
     target_user = None
-    platoon = []
+    platoon = ""
 
     if message.reply_to_message:
         target_user = message.reply_to_message.from_user
         for grops_name in data["grops"]:
             worksheet = sh.worksheet(str(grops_name))
             if worksheet.find(str(target_user.id)) != None:
-                platoon.append(grops_name)
+                platoon = platoon + f"{grops_name}, "
         if platoon == []:
             await message.reply_text("Пользователь нигде не найден, скорее всего он не запускал бота")
         else:
@@ -204,11 +204,6 @@ async def report(update: Update,context):
     for grops_name in data["grops"]:
                 group_id = data["grops"][grops_name]
                 worksheet = sh.worksheet(str(grops_name))
-    
-                # В некоторых группах Telegram может вернуть BadRequest
-                # (например, "Member not found"), если пользователь не найден
-                # или бот не может проверить его членство. Пропускаем такой чат,
-                # чтобы /start продолжал работать с остальными взводами.
                 try:
                     member = await context.bot.get_chat_member(
                         chat_id=group_id,
@@ -304,7 +299,7 @@ async def message(update: Update,context):
                 context.user_data["report_table"] = worksheet_id
 
                 await update.message.reply_text(
-                    "Отправьте фото и число (ТОЛЬКО ЧИСЛО). УЧТИТЕ ЧТО ПРИНЕМАЕТСЯ ТОЛЬКО ОДНО ФОТО, ЕСЛИ У ВАС ИХ НЕСКОЛЬКО ТО ОБЪЕДИНИТЕ ИХ ЧЕРЕЗ ЛЮБОЙ УДОБНЫЙ ВАМ РЕДАКТОР ФОТО И ОТПРАВТЕ СЮДА"
+                    "Отправьте фото и количество собщений/акаунтов и т.д. УЧТИТЕ ЧТО ПРИНЕМАЕТСЯ ТОЛЬКО ОДНО ФОТО, ЕСЛИ У ВАС ИХ НЕСКОЛЬКО ТО ОБЪЕДИНИТЕ ИХ ЧЕРЕЗ ЛЮБОЙ УДОБНЫЙ ВАМ РЕДАКТОР ФОТО И ОТПРАВТЕ СЮДА.\n Или отправте из в ветку отчеты и прикрепите ссылку в коментарие"
                 )
 
             except (KeyError, TypeError, IndexError):
