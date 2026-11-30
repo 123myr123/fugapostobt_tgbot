@@ -81,9 +81,9 @@ async def my_id(update: Update,context):
     await update.message.reply_text(f"Привет, {user_name}! Твой ID: {user_id}, ID групы:{group}")
 async def add_post(update: Update,context):
     button_list = [
-        InlineKeyboardButton("Отменить отправку", callback_data="No"),
+        [InlineKeyboardButton("Отменить отправку", callback_data="No")]
     ]
-    reply_markup = InlineKeyboardMarkup(build_menu(button_list,n_cols=1))
+    reply_markup = InlineKeyboardMarkup(button_list)
     context.user_data.clear
     context.user_data["post_add"] = True
     await update.message.reply_text("Для сохранения пасты скиньте её текст следующим сообщением.",reply_markup=reply_markup)
