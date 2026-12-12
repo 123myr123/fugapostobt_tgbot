@@ -18,7 +18,7 @@ formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(messag
 handler.setFormatter(formatter)
 logger.addHandler(handler)
 #Настройка гугл таблиц
-gc = gspread.oauth()
+gc = gspread.service_account()
 sh = gc.open("Батальоны и взводы")
 post_ch = gc.open("42_pasta")
 report_ch = gc.open("Отчёты")
@@ -26,7 +26,7 @@ worksheet_post = post_ch.worksheet("42")
 worksheet_42 = post_ch.worksheet("42")
 worksheet_stats = post_ch.worksheet("Лист2")
 worksheet_top = post_ch.worksheet("Рейтинг")
-batalion = sh.worksheet("Батальон")
+batalion = sh.worksheet("настройка чатов")
 
 #Команды
 async def start(update: Update, context):
@@ -64,7 +64,24 @@ async def start(update: Update, context):
                 if worksheet.find(str(user_id)) is None:
                     worksheet.append_row((str(user_id), update.effective_user.first_name))
                 platoon = platoon + f" {grops_name},"
-    await update.message.reply_html(f"Привет \nТы можешь посмотерть пасты на /post или используй /help \nТы был записан в \n{platoon}")
+    keyboard =[
+          ["Пасты","Добавить пасту","топ_паст"],
+          ["Статистика","отчёты"],
+          ["Админам"]
+     ]
+    reply_markup = ReplyKeyboardMarkup(keyboard)
+    await update.message.reply_html(f"Привет \nТы можешь посмотерть пасты на /post или используй /help \nТы был записан в \n{platoon}. \n Используй кнопки ниже для работы с ботом", reply_markup=reply_markup)
+
+async def menu(update: Update,context):
+     context.user_data.clear()
+     keyboard =[
+          ["Пасты","Добавить пасту","топ_паст"],
+          ["Статистика","отчёты"],
+          ["Админам"]
+     ]
+     reply_markup = ReplyKeyboardMarkup(keyboard)
+     await update.message.reply_html("<b>Выберите нужный вам раздел</b>",reply_markup=reply_markup)
+
 async def help(update,context): 
         message = update.message
         await message.reply_text(
@@ -266,6 +283,37 @@ async def my_stat(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     platoon= platoon + f"\n{grops_name}, количество очков у тебя в этом взводе:{valie}"
     await update.message.reply_text(platoon)
 
+async def seting(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    id_chat = update.effective_chat.id
+    chat_name = update.effective_chat.effective_name
+    member = await context.bot.get_chat_member(id_chat, user_id)
+    
+    if member.status == "member":
+        await update.message.reply_text("Команда доступна только администраторам чата.")
+        return
+    keyboard =[
+          ["Создать таблицу группы","Среднее количество очков"],
+          ["Посмотреть название группы","Сменить название группы"]
+     ]
+    keyboard = [
+        [
+        InlineKeyboardButton("Создать таблицу группы", callback_data=f'&&{id_chat}&&create'),
+        InlineKeyboardButton("Среднее количество очков", callback_data=f'&&{id_chat}&&see'),
+        ],
+        [
+        InlineKeyboardButton("Посмотреть название группы", callback_data=f'&&{id_chat}&&name'),
+        InlineKeyboardButton("Сменить название группы", callback_data=f'&&{id_chat}&&remane'),
+        ]
+        ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    await context.bot.send_message(
+        chat_id= user_id,
+        text=f"Настройка группы открыта выберите, что хотите сделать\n id вашей группы:<code>{id_chat}</code>\n Имя группы в телеграми:<code>{chat_name}</code>",
+        parse_mode="HTML",
+        reply_markup=reply_markup
+    )
+    await update.message.reply_text("Сообщение отправлено вам в лс")
 #Обработка текста
 async def message(update: Update,context):
     if update.message.text:
@@ -334,7 +382,8 @@ async def message(update: Update,context):
             worksheet =report_ch.add_worksheet(worksheet_id,500,20)
             worksheet_idfilter = uuid.uuid4().hex[:12]
             worksheet =report_ch.add_worksheet(worksheet_idfilter,500,20)
-            context.bot_data["report"] = {user_text:[worksheet_id]}
+            context.bot_data.setdefault("report", {})
+            context.bot_data["report"][user_text] = [worksheet_id]
             worksheet = sh.worksheet(str(user_text))
             id_messag = worksheet.cell(1,1).value
             i = 1
@@ -349,7 +398,7 @@ async def message(update: Update,context):
                     except:
                         i = i+1
                     id_messag =worksheet.cell(i,1).value
-            context.job_queue.run_once(finalizing_reports, 43200, data=[worksheet_id,worksheet_idfilter], chat_id=user_id)
+            context.job_queue.run_once(finalizing_reports, 120, data=[worksheet_id,worksheet_idfilter,user_text], chat_id=user_id)
             await update.message.reply_text("Подготовка завершина, сбор начат")
               
         elif report ==1:
@@ -389,7 +438,7 @@ async def message(update: Update,context):
         if context.user_data["post_add"] == True:
             del context.user_data["post_add"]
             context.user_data.clear()
-            await message.reply_text("Паста добавлена")
+            await update.message.reply_text("Паста добавлена")
             values = [user_text,"",""]
             worksheet_42.append_row(values)
             return
@@ -467,12 +516,191 @@ async def message(update: Update,context):
         context.user_data["atack"] = 3
     state = context.user_data.get("post_add")
 
+async def add_post_bm(update: Update,context):
+    button_list = [
+        [InlineKeyboardButton("Отменить отправку", callback_data="No")]
+    ]
+    reply_markup = InlineKeyboardMarkup(button_list)
+    context.user_data.clear
+    context.user_data["post_add"] = True
+    await update.message.reply_text("Для сохранения пасты скиньте её текст следующим сообщением.",reply_markup=reply_markup)
+async def atack_time_bm(update: Update,context):
+    """Запуск атаки"""
+    context.user_data.clear()
+    user_id = update.effective_user.id
+    for grops_name in data["grops"]:
+            group_id = data["grops"][grops_name]
+            try:
+                member = await context.bot.get_chat_member(
+                    chat_id=group_id,
+                    user_id=int(user_id)
+                )
+            except BadRequest as exc:
+                logger.warning(
+                    "Не удалось проверить членство user_id=%s в группе %s (%s): %s",
+                    user_id, grops_name, group_id, exc
+                )
+                continue
+            except TelegramError:
+                logger.exception(
+                    "Ошибка Telegram при проверке членства user_id=%s в группе %s",
+                    user_id, grops_name
+                )
+                continue
+            if member.status in ['creator', 'administrator']:
+                await update.message.reply_text("Прова найдены напишите текст для атаки")
+                context.user_data["atack"] = 1
+                return
+    await update.message.reply_text("лох")
+async def post_bm(update:Update, context):
+    """Список паст"""
+    context.user_data.clear()
+    keyboard = [
+                [
+                InlineKeyboardButton("Следущюя", callback_data='+'),
+                ],
+                [
+                InlineKeyboardButton("1🌟", callback_data='1'),
+                InlineKeyboardButton("2🌟", callback_data='2'),
+                InlineKeyboardButton("3🌟", callback_data='3'),
+                InlineKeyboardButton("4🌟", callback_data='4'),
+                InlineKeyboardButton("5🌟", callback_data='5'),
+                ]
+            ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    post = worksheet_42.cell(1, 1).value
+    context.user_data["post"] = 1
+    await update.message.reply_text(f"{post}",reply_markup=reply_markup)
+async def top_post_bm(update: Update,context):
+    """Список лучших паст"""
+    context.user_data.clear()
+    values_list = worksheet_top.col_values(2)
+    values_list.sort(reverse=True)
+    top_past =  worksheet_top.find(values_list[0])
+    keyboard = [
+                [
+                InlineKeyboardButton("Следущюя", callback_data='++'),
+                ],
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    context.user_data["post"] = 0
+    await update.message.reply_text(f"{worksheet_top.cell(top_past.row,1).value}",reply_markup=reply_markup)
+async def  report_start_bm(update: Update,context):
+    context.user_data.clear()
+    """Запуск сбора отчётов"""
+    user_id = update.effective_user.id
+    for grops_name in data["grops"]:
+            group_id = data["grops"][grops_name]
+            try:
+                member = await context.bot.get_chat_member(
+                    chat_id=group_id,
+                    user_id=int(user_id)
+                )
+            except BadRequest as exc:
+                logger.warning(
+                    "Не удалось проверить членство user_id=%s в группе %s (%s): %s",
+                    user_id, grops_name, group_id, exc
+                )
+                continue
+            except TelegramError:
+                logger.exception(
+                    "Ошибка Telegram при проверке членства user_id=%s в группе %s",
+                    user_id, grops_name
+                )
+                continue
+            if member.status in ['creator', 'administrator']:
+                await update.message.reply_text("Прова найдены напишите название отчета")
+                context.user_data["report_start"] = 1
+                return
+    await update.message.reply_text("лох")
 
+async def report_bm(update: Update,context):
+    context.user_data.clear()
+    report = context.bot_data.get("report")
+    if report == None:
+        return
+    user_id = update.effective_user.id
+    keyboard = []
+    for grops_name in data["grops"]:
+                group_id = data["grops"][grops_name]
+                worksheet = sh.worksheet(str(grops_name))
+                try:
+                    member = await context.bot.get_chat_member(
+                        chat_id=group_id,
+                        user_id=int(user_id)
+                    )
+                except BadRequest as exc:
+                    logger.warning(
+                        "Не удалось проверить членство user_id=%s в группе %s (%s): %s",
+                        user_id, grops_name, group_id, exc
+                    )
+                    continue
+                except TelegramError:
+                    logger.exception(
+                        "Ошибка Telegram при проверке членства user_id=%s в группе %s",
+                        user_id, grops_name
+                    )
+                    continue
+    
+                if member.status in ['creator', 'administrator', 'member']:
+                    if worksheet.find(str(user_id)) is None:
+                        worksheet.append_row((str(user_id), update.effective_user.first_name))
+                    keyboard.append([(grops_name)])
+    reply_markup = ReplyKeyboardMarkup(keyboard)
+    context.user_data["report"] = 1
+    await update.message.reply_text("Сбор отчётов видется выберите взвод",reply_markup=reply_markup)
+
+async def my_stat_bm(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data.clear()
+    user_id = update.effective_user.id
+    platoon = "Ты состоишь в: "
+    for grops_name in data["grops"]:
+                group_id = data["grops"][grops_name]
+                worksheet = sh.worksheet(str(grops_name))
+    
+                # В некоторых группах Telegram может вернуть BadRequest
+                # (например, "Member not found"), если пользователь не найден
+                # или бот не может проверить его членство. Пропускаем такой чат,
+                # чтобы /start продолжал работать с остальными взводами.
+                try:
+                    member = await context.bot.get_chat_member(
+                        chat_id=group_id,
+                        user_id=int(user_id)
+                    )
+                except BadRequest as exc:
+                    logger.warning(
+                        "Не удалось проверить членство user_id=%s в группе %s (%s): %s",
+                        user_id, grops_name, group_id, exc
+                    )
+                    continue
+                except TelegramError:
+                    logger.exception(
+                        "Ошибка Telegram при проверке членства user_id=%s в группе %s",
+                        user_id, grops_name
+                    )
+                    continue
+    
+                if member.status in ['creator', 'administrator', 'member']:
+                    row = worksheet.find(str(user_id))
+                    if row != None:
+                        valie =worksheet.cell(row.row,4).value
+                    platoon= platoon + f"\n{grops_name}, количество очков у тебя в этом взводе:{valie}"
+    await update.message.reply_text(platoon)
+async def admin(update: Update,context):
+     context.user_data.clear()
+     keyboard =[
+          ["Атака","Сбор отчётов"],
+     ]
+     reply_markup = ReplyKeyboardMarkup(keyboard)
+     await update.message.reply_html("<b>Выберите нужный вам раздел</b>",reply_markup=reply_markup)
+    
     
 #Кнопки
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     variant = query.data
+    if  variant.startswith("&&"):
+        
     if  variant.startswith("#"):
         b, id = str(variant)[1:].split("_", 1)
         b = b.replace("#", "")
@@ -647,7 +875,7 @@ async def finalizing_reports(context):
     worksheet = report_ch.worksheet(table[1])
     worksheet.update_cell(1,1,f"=SORT(FILTER('{table[0]}'!A:D;IFERROR(ISNUMBER(VALUE('{table[0]}'!B:B));FALSE));2;FALSE)")
     await context.bot.send_message(chat_id=user_id, text=f'Сбор окончен')
-    context.bot_data["report"].clear()
+    context.bot_data["report"][table[2]].clear()
     id_messag = worksheet.cell(1,3).value
     id_chat = worksheet.cell(1,1).value
     id_text = worksheet.cell(1,4).value
@@ -717,6 +945,26 @@ def main() -> None:
     application.add_handler(CommandHandler("report_start",report_start))
     application.add_handler(CommandHandler("report",report))
     application.add_handler(CommandHandler("my_stat",my_stat))
+    application.add_handler(CommandHandler("menu",menu))
+    application.add_handler(CommandHandler("seting",seting))
+    #пасты
+    application.add_handler(MessageHandler((filters.Regex("^Пасты$")), post_bm))
+    #добавление паст
+    application.add_handler(MessageHandler((filters.Regex("^Добавить пасту$")), add_post_bm))
+    #пасты_топ
+    application.add_handler(MessageHandler((filters.Regex("^топ_паст$")), top_post_bm))
+    #Статистика
+    application.add_handler(MessageHandler((filters.Regex("^Статистика$")), my_stat_bm))
+    #отчёты
+    application.add_handler(MessageHandler((filters.Regex("^отчёты$")), report_bm))
+    #Админам
+    application.add_handler(MessageHandler((filters.Regex("^Админам$")), admin))
+    #Атаки
+    application.add_handler(MessageHandler((filters.Regex("^Атака$")), atack_time_bm))
+    #Репорт
+    application.add_handler(MessageHandler((filters.Regex("^Сбор отчётов$")), report_start_bm))
+    #Создать таблицу группы
+    application.add_handler(MessageHandler((filters.Regex("^Создать таблицу группыww$")), report_start_bm))
     #оброботка текста
     application.add_handler(MessageHandler((filters.TEXT | filters.PHOTO | filters.VIDEO) & ~filters.COMMAND, message))
     #кнопки
