@@ -289,7 +289,7 @@ async def seting(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ],
         [
         InlineKeyboardButton("Посмотреть название группы", callback_data=f'&&{id_chat}&&name'),
-        InlineKeyboardButton("Сменить название группы", callback_data=f'&&{id_chat}&&remane'),
+        InlineKeyboardButton("Сменить название группы", callback_data=f'&&{id_chat}&&rename'),
         ]
         ]
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -313,6 +313,13 @@ async def message(update: Update,context: ContextTypes.DEFAULT_TYPE):
     report = context.user_data.get("report_start")
     User_report = context.user_data.get("report")
     group_create = context.user_data.get("create_table")
+    group_rename = context.user_data.get("rename")
+    if group_rename != None:
+        context.user_data.clear()
+        await update.message.reply_html("Начинаем смену имени")
+        rows = batalion.find(group_rename).row
+        batalion.update_cell(rows,2,str(user_text))
+        await update.message.reply_html("Имя успешно изменено")
     if group_create != None:
         context.user_data.clear()
         await update.message.reply_text("Начинаю создание таблицы")
@@ -391,7 +398,7 @@ async def message(update: Update,context: ContextTypes.DEFAULT_TYPE):
                     except:
                         i = i+1
                     id_messag =worksheet.cell(i,1).value
-            context.job_queue.run_once(finalizing_reports, 120, data=[worksheet_id,worksheet_idfilter,user_text], chat_id=user_id)
+            context.job_queue.run_once(finalizing_reports, 43200, data=[worksheet_id,worksheet_idfilter,user_text], chat_id=user_id)
             await update.message.reply_text("Подготовка завершина, сбор начат")
               
         elif report ==1:
@@ -578,7 +585,6 @@ async def report_bm(update: Update,context):
     keyboard = []
     text = ""
     i = 1
-    print(keyboard)
     grops_name = batalion.cell(i,2).value
     group_id =  batalion.cell(i,1).value
     while group_id != None:
@@ -607,7 +613,6 @@ async def report_bm(update: Update,context):
                 grops_name = batalion.cell(i,2).value
                 group_id =  batalion.cell(i,1).value
     reply_markup = ReplyKeyboardMarkup(keyboard)
-    print(keyboard)
     context.user_data["report"] = 1
     await update.message.reply_html(f"Сбор отчётов видется напишите айди вашего взвода.\n{text}. ")
 
@@ -687,24 +692,34 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 )
                 return
             else:
-                 
-    if  variant.startswith("#"):
-        b, id = str(variant)[1:].split("_", 1)
-        b = b.replace("#", "")
-        for grops_name in data["grops"]:
-            worksheet = sh.worksheet(str(grops_name))
-            serch = worksheet.find(id)
-            if serch != None:
-                i = worksheet.cell(serch.row,4).value
-                if i == None:
-                     worksheet.update_cell(serch.row,4,int(b))
-                else:
-                    worksheet.update_cell(serch.row,4,str(int(i) + int(b)))
                 await query.answer(
-                    "Оценка зафиксирована",
+                f"ВЫ НЕ СОЗДАЛИ ТАБЛИЦУ ВЗВОДА",
+                show_alert=True      
+                )
+        elif text[2]=="rename":
+            if batalion.find(text[1]) == None:
+                await query.answer(
+                    f"ВЫ НЕ СОЗДАЛИ ТАБЛИЦУ ВЗВОДА",
                     show_alert=True      
                 )
-            
+                return
+            context.user_data["rename"] = text[1]
+            await query.edit_message_text("Напишите новое имя для вашего чата")
+    if  variant.startswith("#"):
+        b, id, id_chat = str(variant)[1:].split("_")
+        b = b.replace("#", "")
+        worksheet = sh.worksheet(str(id_chat))
+        serch = worksheet.find(id)
+        if serch != None:
+            i = worksheet.cell(serch.row,4).value
+            if i == None:
+                 worksheet.update_cell(serch.row,4,int(b))
+            else:
+                worksheet.update_cell(serch.row,4,str(int(i) + int(b)))
+            await query.answer(
+                "Оценка зафиксирована",
+                show_alert=True      
+            )  
         return        
     # Кнопки подробностей новых призывов используют уникальный ID.
     if variant.startswith("detail:"):
@@ -877,18 +892,18 @@ async def finalizing_reports(context):
             )
             keyboard = [
             [
-            InlineKeyboardButton("1🌟", callback_data=f'#1_{id_chat}'),
-            InlineKeyboardButton("2🌟", callback_data=f'#2_{id_chat}'),
-            InlineKeyboardButton("3🌟", callback_data=f'#3_{id_chat}'),
-            InlineKeyboardButton("4🌟", callback_data=f'#4_{id_chat}'),
-            InlineKeyboardButton("5🌟", callback_data=f'#5_{id_chat}'),
+            InlineKeyboardButton("1🌟", callback_data=f'#1_{id_chat}_{table[2]}'),
+            InlineKeyboardButton("2🌟", callback_data=f'#2_{id_chat}_{table[2]}'),
+            InlineKeyboardButton("3🌟", callback_data=f'#3_{id_chat}_{table[2]}'),
+            InlineKeyboardButton("4🌟", callback_data=f'#4_{id_chat}_{table[2]}'),
+            InlineKeyboardButton("5🌟", callback_data=f'#5_{id_chat}_{table[2]}'),
             ],
             [
-            InlineKeyboardButton("6🌟", callback_data=f'#6_{id_chat}'),
-            InlineKeyboardButton("7🌟", callback_data=f'#7_{id_chat}'),
-            InlineKeyboardButton("8🌟", callback_data=f'#8_{id_chat}'),
-            InlineKeyboardButton("9🌟", callback_data=f'#9_{id_chat}'),
-            InlineKeyboardButton("10🌟", callback_data=f'#10_{id_chat}'),
+            InlineKeyboardButton("6🌟", callback_data=f'#6_{id_chat}_{table[2]}'),
+            InlineKeyboardButton("7🌟", callback_data=f'#7_{id_chat}_{table[2]}'),
+            InlineKeyboardButton("8🌟", callback_data=f'#8_{id_chat}_{table[2]}'),
+            InlineKeyboardButton("9🌟", callback_data=f'#9_{id_chat}_{table[2]}'),
+            InlineKeyboardButton("10🌟", callback_data=f'#10_{id_chat}_{table[2]}'),
             ]
             ]
             reply_markup = InlineKeyboardMarkup(keyboard)
