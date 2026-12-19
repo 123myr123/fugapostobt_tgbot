@@ -153,7 +153,8 @@ async def post(update:Update, context):
                 ]
             ]
     reply_markup = InlineKeyboardMarkup(keyboard)
-    post = worksheet_42.cell(1, 1).value
+    rows = worksheet_42.cell(1,2).value
+    post = worksheet_42.cell(int(rows), 1).value
     context.user_data["post"] = 1
     await update.message.reply_text(f"{post}",reply_markup=reply_markup)
 async def top_post(update: Update,context):
@@ -525,7 +526,8 @@ async def post_bm(update:Update, context):
                 ]
             ]
     reply_markup = InlineKeyboardMarkup(keyboard)
-    post = worksheet_42.cell(1, 1).value
+    rows = worksheet_42.cell(1,2).value
+    post = worksheet_42.cell(int(rows), 1).value
     context.user_data["post"] = 1
     await update.message.reply_text(f"{post}",reply_markup=reply_markup)
 async def top_post_bm(update: Update,context):
